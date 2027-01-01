@@ -185,6 +185,20 @@ describe('action', () => {
     ])
   })
 
+  it('ignores the develop branch of a fork', async () => {
+    const fork = artifact('debug_sdk_x64-windows')
+    fork.workflow_run.head_repository_id = SDK_REPOSITORY + 1
+    const nightly = artifact('debug_sdk_x64-windows')
+    artifacts = [fork, nightly]
+    useInputs(['x64-windows'])
+
+    await run()
+
+    expect(tc.downloadTool.mock.calls.map(([url]) => url)).toEqual([
+      nightly.archive_download_url
+    ])
+  })
+
   it('fails when every build of the platform is expired or from another branch', async () => {
     artifacts = [
       artifact('debug_sdk_x64-windows', 'fix/other'),

@@ -56,9 +56,13 @@ async function findNightlyArtifact(
       artifacts: Artifact[]
     }
 
-    // The API lists the newest artifacts first.
+    // The API lists the newest artifacts first. A pull request from a fork can
+    // also come from a branch named develop.
     const artifact = artifacts.find(
-      a => a.workflow_run.head_branch === 'develop' && a.expired === false
+      a =>
+        a.workflow_run.head_branch === 'develop' &&
+        a.workflow_run.head_repository_id === a.workflow_run.repository_id &&
+        a.expired === false
     )
 
     if (artifact !== undefined || artifacts.length < perPage) {
