@@ -57741,22 +57741,39 @@ async function download(platforms, version) {
     }
     throw new Error(`Unsupported version: ${version}`);
 }
+/**
+ * Finds the latest build of the develop branch among the artifacts of this name.
+ *
+ * Other artifacts of the SDK repository can outnumber the builds by far, so the
+ * search is by name, and goes on until a page has a match or is the last one.
+ */
+async function findNightlyArtifact(name, headers) {
+    const perPage = 100;
+    for (let page = 1;; page++) {
+        const query = new URLSearchParams({
+            name,
+            per_page: String(perPage),
+            page: String(page)
+        });
+        const response = await fetch(`https://api.github.com/repos/AmplitudeAudio/sdk/actions/artifacts?${query}`, { headers });
+        if (!response.ok) {
+            throw new Error(`Failed to fetch artifacts: ${response.status}`);
+        }
+        const { artifacts } = (await response.json());
+        // The API lists the newest artifacts first.
+        const artifact = artifacts.find(a => a.workflow_run.head_branch === 'develop' && a.expired === false);
+        if (artifact !== undefined || artifacts.length < perPage) {
+            return artifact;
+        }
+    }
+}
 async function downloadNightly(platforms) {
-    const artifactsUrl = 'https://api.github.com/repos/AmplitudeAudio/sdk/actions/artifacts';
     const headers = getAuthHeaders();
     debug('Retrieving artifacts from GitHub Actions');
-    const response = await fetch(artifactsUrl, { headers });
-    if (!response.ok) {
-        throw new Error(`Failed to fetch artifacts: ${response.status}`);
-    }
-    const { artifacts } = (await response.json());
     const buildConfig = getInput('config');
     const installDir = getInput('install-dir');
     for (const platform of platforms) {
-        const expectedName = `${buildConfig}_sdk_${platform}`;
-        const artifact = artifacts.find(a => a.name === expectedName &&
-            a.workflow_run.head_branch === 'develop' &&
-            a.expired === false);
+        const artifact = await findNightlyArtifact(`${buildConfig}_sdk_${platform}`, headers);
         if (artifact === undefined) {
             throw new Error(`No ${platform} nightly build found`);
         }
